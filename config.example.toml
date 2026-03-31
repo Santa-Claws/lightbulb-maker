@@ -1,0 +1,62 @@
+# Light Bulb Maker — Example Configuration
+# Copy this file to ~/.config/lightbulb/config.toml and edit as needed.
+# You can also run: lightbulb config init
+
+[ollama]
+# Base URL of your Ollama instance
+host    = "http://192.168.254.84:11434"
+# Model name to use for generation
+model   = "crow"
+# Request timeout in seconds (streaming requests can be long)
+timeout = 120
+
+[generation]
+# Default values used when CLI flags are not provided
+default_difficulty  = "intermediate"   # beginner | intermediate | advanced | expert
+default_domain      = "open"           # web | mobile | cli | data | game | hardware | ai-ml | open
+default_time_budget = "1-week"         # weekend | 1-week | 1-month | 3-months | ongoing
+default_team_size   = "solo"           # solo | pair | small-team | large-team
+default_novelty     = "practical"      # practical | creative | learning
+num_ideas           = 3                # how many ideas to generate per request (1–10)
+
+[web]
+# Address and port for the web UI server
+host = "127.0.0.1"
+port = 7860
+
+[storage]
+# Whether to save generated sessions to disk
+history_enabled  = true
+# Maximum number of sessions to keep (oldest are pruned)
+history_max_size = 500
+
+[scout]
+# Whether the scout / inspiration feature is enabled
+enabled = true
+
+# Path to the lightpanda headless browser binary.
+# "lightpanda" uses PATH lookup. Provide a full path if it's not on PATH.
+# Download from: https://github.com/lightpanda-io/browser/releases
+#   Linux x86_64:  curl -L -o lightpanda https://github.com/lightpanda-io/browser/releases/download/nightly/lightpanda-x86_64-linux && chmod +x lightpanda
+#   macOS arm64:   curl -L -o lightpanda https://github.com/lightpanda-io/browser/releases/download/nightly/lightpanda-aarch64-macos && chmod +x lightpanda
+# Required only for browser-rendered sources (github-trending, product-hunt, indie-hackers).
+# JSON sources (reddit-*, hackernews, llm-brainstorm) work without it.
+lightpanda_binary = "lightpanda"
+
+# Default sources when --sources is not specified on the CLI or web UI.
+# JSON-API sources  (no lightpanda needed): reddit-sideproject, reddit-webdev,
+#                    reddit-projectideas, reddit-learnprogramming, hackernews, llm-brainstorm
+# Browser sources   (require lightpanda):   github-trending, product-hunt, indie-hackers
+default_sources = ["reddit-sideproject", "hackernews", "github-trending"]
+
+# Maximum results to fetch per source (1–50)
+per_source_limit = 10
+
+# HTTP timeout in seconds for JSON-API sources
+request_timeout = 10
+
+# How scraped results are framed in the LLM prompt:
+#   inspired = loose context, use freely
+#   fresh    = create something genuinely new (don't copy existing trends)
+#   remix    = take a trending idea and propose meaningful alterations
+default_approach = "inspired"

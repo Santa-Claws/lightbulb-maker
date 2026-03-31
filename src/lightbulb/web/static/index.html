@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>💡 Light Bulb Maker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2d3148;
+      --accent: #7c6af7;
+      --accent-dim: #4a3fa0;
+      --text: #e2e4f0;
+      --text-dim: #7a7e9a;
+      --green: #4ade80;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --orange: #fb923c;
+      --radius: 10px;
+      --font: "Inter", system-ui, sans-serif;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; }
+    body { display: grid; grid-template-rows: auto 1fr; height: 100vh; overflow: hidden; }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 24px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.02em; }
+    header h1 span { opacity: 0.5; font-weight: 400; font-size: 0.85rem; margin-left: 8px; }
+    #status-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--text-dim); margin-right: 6px; transition: background 0.3s;
+    }
+    #status-dot.ok  { background: var(--green); }
+    #status-dot.err { background: var(--red); }
+    #status-label { font-size: 0.8rem; color: var(--text-dim); }
+
+    /* ── Layout ── */
+    main { display: grid; grid-template-columns: 340px 1fr; overflow: hidden; }
+
+    /* ── Form panel ── */
+    #form-panel {
+      border-right: 1px solid var(--border);
+      overflow-y: auto; padding: 16px 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--text-dim); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+    label .note { text-transform: none; font-size: 0.72rem; }
+    input[type="text"], textarea, select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 10px; font-size: 0.88rem; font-family: inherit;
+      outline: none; transition: border-color 0.2s;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 60px; }
+    select option { background: var(--surface); }
+
+    #btn-generate {
+      padding: 9px; border-radius: var(--radius);
+      background: var(--accent); color: #fff; border: none; cursor: pointer;
+      font-size: 0.92rem; font-weight: 600; transition: background 0.2s, opacity 0.2s;
+    }
+    #btn-generate:hover:not(:disabled) { background: #6b5be0; }
+    #btn-generate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Scout section ── */
+    .scout-section {
+      border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .scout-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: var(--surface2); cursor: pointer;
+      user-select: none;
+    }
+    .scout-header-title { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+    .scout-header-title span { color: var(--orange); margin-right: 5px; }
+    .scout-toggle { font-size: 0.75rem; color: var(--text-dim); transition: transform 0.2s; }
+    .scout-toggle.open { transform: rotate(180deg); }
+    .scout-body { padding: 12px; display: none; flex-direction: column; gap: 10px; }
+    .scout-body.open { display: flex; }
+
+    .scout-sources-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px;
+    }
+    .scout-source-item {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; cursor: pointer; padding: 3px 0;
+    }
+    .scout-source-item input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+    .scout-source-item .src-label { color: var(--text); }
+    .scout-source-item .src-badge {
+      font-size: 0.62rem; padding: 1px 5px; border-radius: 4px;
+      font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .src-badge.api  { background: #1a3a1a; color: var(--green); }
+    .src-badge.browser { background: #3a2a0a; color: var(--yellow); }
+    .src-badge.ai   { background: #2a1a3a; color: var(--accent); }
+
+    #btn-scout {
+      padding: 7px 12px; border-radius: 6px;
+      background: transparent; color: var(--orange); border: 1px solid var(--orange);
+      cursor: pointer; font-size: 0.85rem; font-weight: 600;
+      transition: background 0.2s, opacity 0.2s;
+    }
+    #btn-scout:hover:not(:disabled) { background: rgba(251,146,60,0.1); }
+    #btn-scout:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #scout-results-list {
+      display: none; flex-direction: column; gap: 5px;
+      max-height: 160px; overflow-y: auto;
+    }
+    #scout-results-list.active { display: flex; }
+    .scout-result-item {
+      font-size: 0.75rem; line-height: 1.4;
+      border-left: 2px solid var(--accent-dim); padding: 3px 8px;
+      color: var(--text-dim);
+    }
+    .scout-result-item .src-tag { color: var(--accent); font-weight: 600; margin-right: 4px; }
+    .scout-result-item a { color: var(--text); text-decoration: none; }
+    .scout-result-item a:hover { text-decoration: underline; }
+    #scout-context-badge {
+      font-size: 0.72rem; color: var(--green); display: none;
+    }
+    #scout-context-badge.active { display: block; }
+
+    /* ── Output panel ── */
+    #output-panel { overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    #placeholder { margin: auto; text-align: center; opacity: 0.2; font-size: 3rem; user-select: none; }
+
+    .idea-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+    }
+    .idea-card h2 { font-size: 1.1rem; margin-bottom: 6px; color: var(--accent); }
+    .idea-card .tagline { color: var(--text-dim); font-style: italic; margin-bottom: 14px; font-size: 0.9rem; }
+    .idea-card h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin: 12px 0 5px; }
+    .idea-card p { line-height: 1.65; font-size: 0.9rem; }
+    .idea-card ul { padding-left: 18px; line-height: 1.75; font-size: 0.9rem; }
+    .idea-card .stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .idea-card .stack span { background: var(--accent-dim); color: #fff; padding: 2px 9px; border-radius: 100px; font-size: 0.78rem; }
+    .idea-card .effort { font-size: 0.85rem; color: var(--yellow); margin-top: 10px; }
+
+    #streaming-output {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      white-space: pre-wrap; font-family: monospace; font-size: 0.85rem;
+      line-height: 1.6; color: var(--text-dim); display: none;
+    }
+    #streaming-output.active { display: block; }
+
+    #error-banner {
+      background: #3b1a1a; border: 1px solid var(--red); border-radius: var(--radius);
+      padding: 12px 16px; color: var(--red); font-size: 0.88rem; display: none;
+    }
+    #error-banner.active { display: block; }
+
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      #form-panel { border-right: none; border-bottom: 1px solid var(--border); max-height: 55vh; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>💡 Light Bulb Maker <span>Project Idea Generator</span></h1>
+  <div>
+    <span id="status-dot"></span>
+    <span id="status-label">Checking…</span>
+  </div>
+</header>
+
+<main>
+  <!-- ── Form panel ── -->
+  <div id="form-panel">
+
+    <label>
+      Prompt *
+      <textarea id="f-prompt" placeholder="e.g. an app that helps hikers track trails and share photos" rows="3"></textarea>
+    </label>
+
+    <label>
+      Difficulty
+      <select id="f-difficulty">
+        <option value="beginner">Beginner</option>
+        <option value="intermediate" selected>Intermediate</option>
+        <option value="advanced">Advanced</option>
+        <option value="expert">Expert</option>
+      </select>
+    </label>
+
+    <label>
+      Domain
+      <select id="f-domain">
+        <option value="open" selected>Open (any)</option>
+        <option value="web">Web</option>
+        <option value="mobile">Mobile</option>
+        <option value="cli">CLI / Terminal</option>
+        <option value="data">Data / Analytics</option>
+        <option value="game">Game</option>
+        <option value="hardware">Hardware / IoT</option>
+        <option value="ai-ml">AI / ML</option>
+      </select>
+    </label>
+
+    <label>
+      Time Budget
+      <select id="f-time-budget">
+        <option value="weekend">Weekend (~2 days)</option>
+        <option value="1-week" selected>1 Week</option>
+        <option value="1-month">1 Month</option>
+        <option value="3-months">3 Months</option>
+        <option value="ongoing">Ongoing</option>
+      </select>
+    </label>
+
+    <label>
+      Team Size
+      <select id="f-team-size">
+        <option value="solo" selected>Solo</option>
+        <option value="pair">Pair</option>
+        <option value="small-team">Small Team (3–5)</option>
+        <option value="large-team">Large Team (6+)</option>
+      </select>
+    </label>
+
+    <label>
+      Tech Stack <span class="note">(optional)</span>
+      <input type="text" id="f-tech-stack" placeholder="e.g. Python, React, Postgres" />
+    </label>
+
+    <label>
+      Focus / Novelty
+      <select id="f-novelty">
+        <option value="practical" selected>Practical (solves a real problem)</option>
+        <option value="creative">Creative (experimental / fun)</option>
+        <option value="learning">Learning (skill-building)</option>
+      </select>
+    </label>
+
+    <label>
+      Number of Ideas
+      <select id="f-num-ideas">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="5">5</option>
+        <option value="7">7</option>
+        <option value="10">10</option>
+      </select>
+    </label>
+
+    <!-- ── Scout / Inspiration collapsible ── -->
+    <div class="scout-section">
+      <div class="scout-header" id="scout-toggle-btn">
+        <span class="scout-header-title"><span>🔭</span> Scout for Inspiration</span>
+        <span class="scout-toggle" id="scout-chevron">▼</span>
+      </div>
+      <div class="scout-body" id="scout-body">
+
+        <div style="font-size:0.75rem;color:var(--text-dim);line-height:1.5">
+          Scrape trending project ideas from the internet and use them to guide generation.
+          <span style="color:var(--yellow)">⚠ Browser sources require lightpanda.</span>
+        </div>
+
+        <!-- Source checkboxes -->
+        <div style="font-size:0.75rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.05em">Sources</div>
+        <div class="scout-sources-grid" id="scout-sources-grid">
+          <!-- populated by JS from /api/scout/sources -->
+        </div>
+
+        <!-- Approach select -->
+        <label style="text-transform:uppercase;font-size:0.75rem">
+          Approach
+          <select id="f-approach">
+            <option value="inspired" selected>Inspired — use trends as loose context</option>
+            <option value="fresh">Fresh — create something genuinely new</option>
+            <option value="remix">Remix — alter or improve a trending idea</option>
+          </select>
+        </label>
+
+        <button id="btn-scout">🔍 Get Inspiration</button>
+
+        <!-- Results list -->
+        <div id="scout-results-list"></div>
+        <div id="scout-context-badge">✓ Inspiration loaded — will be included in next generation</div>
+
+      </div>
+    </div>
+
+    <button id="btn-generate">✨ Generate Ideas</button>
+  </div>
+
+  <!-- ── Output panel ── -->
+  <div id="output-panel">
+    <div id="placeholder">💡</div>
+    <div id="error-banner"></div>
+    <div id="streaming-output"></div>
+    <div id="ideas-container"></div>
+  </div>
+</main>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  const state = { generating: false, inspirationContext: "" };
+
+  // ── DOM refs ──────────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const btn        = $('btn-generate');
+  const btnScout   = $('btn-scout');
+  const streamingEl  = $('streaming-output');
+  const ideasEl      = $('ideas-container');
+  const errorEl      = $('error-banner');
+  const placeholder  = $('placeholder');
+  const scoutBody    = $('scout-body');
+  const scoutChevron = $('scout-chevron');
+  const scoutList    = $('scout-results-list');
+  const scoutBadge   = $('scout-context-badge');
+
+  // ── Scout collapsible ─────────────────────────────────────────────────────
+  $('scout-toggle-btn').addEventListener('click', () => {
+    const open = scoutBody.classList.toggle('open');
+    scoutChevron.classList.toggle('open', open);
+    if (open) loadScoutSources();
+  });
+
+  let sourcesLoaded = false;
+  async function loadScoutSources() {
+    if (sourcesLoaded) return;
+    try {
+      const res = await fetch('/api/scout/sources');
+      const data = await res.json();
+      renderSourceCheckboxes(data);
+      sourcesLoaded = true;
+    } catch { /* silently skip */ }
+  }
+
+  const SOURCE_META = {
+    'reddit-sideproject':      { label: 'r/SideProject',     badge: 'api',     badgeText: 'API' },
+    'reddit-webdev':           { label: 'r/webdev',          badge: 'api',     badgeText: 'API' },
+    'reddit-projectideas':     { label: 'r/projectideas',    badge: 'api',     badgeText: 'API' },
+    'reddit-learnprogramming': { label: 'r/learnprogramming',badge: 'api',     badgeText: 'API' },
+    'hackernews':              { label: 'HN Show HN',        badge: 'api',     badgeText: 'API' },
+    'llm-brainstorm':          { label: 'AI Brainstorm',     badge: 'ai',      badgeText: 'AI'  },
+    'github-trending':         { label: 'GitHub Trending',   badge: 'browser', badgeText: '🦊'  },
+    'product-hunt':            { label: 'Product Hunt',      badge: 'browser', badgeText: '🦊'  },
+    'indie-hackers':           { label: 'Indie Hackers',     badge: 'browser', badgeText: '🦊'  },
+  };
+
+  // Default checked sources (JSON-only, no browser needed)
+  const DEFAULT_CHECKED = new Set(['reddit-sideproject', 'hackernews', 'llm-brainstorm']);
+
+  function renderSourceCheckboxes(data) {
+    const grid = $('scout-sources-grid');
+    grid.innerHTML = '';
+    const all = data.all || [];
+    all.forEach(src => {
+      const meta = SOURCE_META[src] || { label: src, badge: 'api', badgeText: 'API' };
+      const item = document.createElement('label');
+      item.className = 'scout-source-item';
+      item.innerHTML = `
+        <input type="checkbox" name="scout-src" value="${esc(src)}"
+               ${DEFAULT_CHECKED.has(src) ? 'checked' : ''}>
+        <span class="src-label">${esc(meta.label)}</span>
+        <span class="src-badge ${meta.badge}">${meta.badgeText}</span>
+      `;
+      grid.appendChild(item);
+    });
+  }
+
+  function getCheckedSources() {
+    return Array.from(document.querySelectorAll('input[name="scout-src"]:checked'))
+                .map(el => el.value);
+  }
+
+  // ── Health check ──────────────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      const dot   = $('status-dot');
+      const label = $('status-label');
+      if (data.ollama_reachable) {
+        dot.className = 'ok';
+        label.textContent = `${data.model} · connected`;
+      } else {
+        dot.className = 'err';
+        label.textContent = `${data.model} · offline`;
+      }
+    } catch {
+      $('status-dot').className = 'err';
+      $('status-label').textContent = 'server offline';
+    }
+  }
+  checkHealth();
+
+  // ── Form helpers ──────────────────────────────────────────────────────────
+  function getFormData() {
+    return {
+      prompt:       $('f-prompt').value.trim(),
+      difficulty:   $('f-difficulty').value,
+      domain:       $('f-domain').value,
+      time_budget:  $('f-time-budget').value,
+      team_size:    $('f-team-size').value,
+      tech_stack:   $('f-tech-stack').value.trim(),
+      novelty:      $('f-novelty').value,
+      num_ideas:    parseInt($('f-num-ideas').value, 10),
+      inspiration_context: state.inspirationContext,
+    };
+  }
+
+  function showError(msg) { errorEl.textContent = msg; errorEl.className = 'active'; }
+  function clearError()   { errorEl.className = '';    errorEl.textContent = ''; }
+
+  // ── Scout ─────────────────────────────────────────────────────────────────
+  btnScout.addEventListener('click', async () => {
+    const checked = getCheckedSources();
+    if (!checked.length) { showError('Select at least one source.'); return; }
+    clearError();
+    btnScout.disabled = true;
+    btnScout.textContent = '⏳ Scouting…';
+    scoutList.className = '';
+    scoutList.innerHTML = '';
+    scoutBadge.className = '';
+    state.inspirationContext = '';
+
+    const approach = $('f-approach').value;
+    const query = `sources=${checked.join(',')}&approach=${approach}`;
+
+    try {
+      const res = await fetch(`/api/scout?${query}`);
+      if (!res.ok) throw new Error(`Scout failed: ${res.status}`);
+      const data = await res.json();
+      const items = data.items || [];
+
+      if (!items.length) {
+        scoutList.innerHTML = '<div class="scout-result-item" style="color:var(--text-dim)">No results found.</div>';
+        scoutList.className = 'active';
+        return;
+      }
+
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'scout-result-item';
+        const titleHtml = item.url
+          ? `<a href="${esc(item.url)}" target="_blank">${esc(item.title)}</a>`
+          : esc(item.title);
+        div.innerHTML = `<span class="src-tag">[${esc(item.source)}]</span>${titleHtml}`;
+        if (item.snippet) {
+          const snip = document.createElement('div');
+          snip.style.cssText = 'font-size:0.7rem;opacity:.6;margin-top:2px';
+          snip.textContent = item.snippet.slice(0, 100) + (item.snippet.length > 100 ? '…' : '');
+          div.appendChild(snip);
+        }
+        scoutList.appendChild(div);
+      });
+
+      scoutList.className = 'active';
+      state.inspirationContext = data.inspiration_context || '';
+      scoutBadge.className = 'active';
+      scoutBadge.textContent = `✓ ${items.length} items loaded (${approach}) — will be included in next generation`;
+
+    } catch (err) {
+      showError(err.message || 'Scout failed.');
+    } finally {
+      btnScout.disabled = false;
+      btnScout.textContent = '🔍 Get Inspiration';
+    }
+  });
+
+  // ── Markdown renderer ─────────────────────────────────────────────────────
+  function renderMarkdown(text) {
+    const lines = text.split('\n');
+    let html = '';
+    let inList = false;
+    for (const line of lines) {
+      if (line.startsWith('## ')) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<h3>${esc(line.slice(3))}</h3>`;
+      } else if (line.startsWith('# ')) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<h2>${esc(line.slice(2))}</h2>`;
+      } else if (line.match(/^[-*] /)) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += `<li>${inlineMarkdown(line.slice(2))}</li>`;
+      } else {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += line.trim() === '' ? '<br>' : `<p>${inlineMarkdown(line)}</p>`;
+      }
+    }
+    if (inList) html += '</ul>';
+    return html;
+  }
+
+  function inlineMarkdown(t) {
+    return esc(t)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g,     '<em>$1</em>')
+      .replace(/`(.+?)`/g,       '<code>$1</code>');
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                    .replace(/"/g,'&quot;');
+  }
+
+  // ── Idea card renderer ────────────────────────────────────────────────────
+  function renderIdea(idea, index) {
+    const stackHtml   = (idea.suggested_stack || []).map(s => `<span>${esc(s)}</span>`).join('');
+    const featHtml    = (idea.key_features   || []).map(f => `<li>${esc(f)}</li>`).join('');
+    const stretchHtml = (idea.stretch_goals  || []).map(g => `<li>${esc(g)}</li>`).join('');
+    const div = document.createElement('div');
+    div.className = 'idea-card';
+    div.innerHTML = `
+      <h2>💡 Idea ${index}: ${esc(idea.title)}</h2>
+      <p class="tagline">${esc(idea.tagline)}</p>
+      <h3>Description</h3>
+      <p>${esc(idea.description)}</p>
+      ${featHtml    ? `<h3>Key Features</h3><ul>${featHtml}</ul>` : ''}
+      ${stackHtml   ? `<h3>Suggested Stack</h3><div class="stack">${stackHtml}</div>` : ''}
+      ${stretchHtml ? `<h3>Stretch Goals</h3><ul>${stretchHtml}</ul>` : ''}
+      ${idea.estimated_effort ? `<p class="effort">⏱ ${esc(idea.estimated_effort)}</p>` : ''}
+    `;
+    return div;
+  }
+
+  // ── Generate ──────────────────────────────────────────────────────────────
+  btn.addEventListener('click', async () => {
+    const data = getFormData();
+    if (!data.prompt) { showError('Please enter a prompt.'); return; }
+
+    clearError();
+    placeholder.style.display = 'none';
+    ideasEl.innerHTML = '';
+    streamingEl.textContent = '';
+    streamingEl.className = 'active';
+    btn.disabled = true;
+    btn.textContent = '⏳ Generating…';
+    state.generating = true;
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Server error ${res.status}: ${err}`);
+      }
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split('\n\n');
+        buffer = events.pop() || '';
+
+        for (const event of events) {
+          if (!event.startsWith('data: ')) continue;
+          const payload = event.slice(6).trim();
+          if (!payload) continue;
+
+          let msg;
+          try { msg = JSON.parse(payload); } catch { continue; }
+
+          if (msg.error)  { showError(msg.error); break; }
+
+          if (msg.done) {
+            streamingEl.className = '';
+            try {
+              const sessionRes = await fetch(`/api/history/${msg.session_id}`);
+              const session = await sessionRes.json();
+              session.ideas.forEach((idea, i) => ideasEl.appendChild(renderIdea(idea, i + 1)));
+            } catch {
+              ideasEl.innerHTML = `<div class="idea-card">${renderMarkdown(streamingEl.textContent)}</div>`;
+            }
+            streamingEl.textContent = '';
+          } else if (msg.token) {
+            streamingEl.textContent += msg.token;
+            streamingEl.scrollTop = streamingEl.scrollHeight;
+          }
+        }
+      }
+    } catch (err) {
+      showError(err.message || 'An unexpected error occurred.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✨ Generate Ideas';
+      state.generating = false;
+    }
+  });
+</script>
+</body>
+</html>
